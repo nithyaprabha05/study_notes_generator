@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Study Assistant</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+  <!-- marked.js for markdown rendering -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    :root {
+      --bg:        #0e0f11;
+      --surface:   #16181c;
+      --border:    #2a2d35;
+      --accent:    #c8f06b;
+      --accent2:   #6bf0c0;
+      --muted:     #5a5f6e;
+      --text:      #e8eaf0;
+      --text-dim:  #9298a8;
+      --user-bg:   #1e2029;
+      --ai-bg:     #131519;
+      --danger:    #f06b6b;
+      --radius:    14px;
+      --sidebar-w: 280px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* ─── SIDEBAR ─── */
+    #sidebar {
+      width: var(--sidebar-w);
+      min-width: var(--sidebar-w);
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .sidebar-header {
+      padding: 22px 20px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 1.1rem;
+      letter-spacing: -0.02em;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .logo svg { width: 20px; height: 20px; }
+
+    .logo-sub {
+      font-size: 0.7rem;
+      color: var(--muted);
+      font-weight: 400;
+      margin-top: 2px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    /* New session form */
+    .new-session-form {
+      padding: 14px 14px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .new-session-form label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .new-session-form input[type="text"] {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.82rem;
+      padding: 7px 10px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .new-session-form input[type="text"]:focus { border-color: var(--accent); }
+
+    .btn-create {
+      background: var(--accent);
+      color: #0e0f11;
+      border: none;
+      border-radius: 8px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 0.78rem;
+      padding: 7px 12px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.15s;
+    }
+    .btn-create:hover { opacity: 0.85; }
+
+    /* Session list */
+    .sessions-label {
+      padding: 12px 16px 4px;
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    #session-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 8px 16px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    .session-item {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background 0.15s;
+      overflow: hidden;
+    }
+    .session-item:hover { background: rgba(200,240,107,0.05); }
+    .session-item.active { background: rgba(200,240,107,0.10); }
+
+    .session-btn {
+      flex: 1;
+      background: none;
+      border: none;
+      color: var(--text-dim);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.83rem;
+      text-align: left;
+      padding: 9px 10px;
+      cursor: pointer;
+      min-width: 0;
+    }
+    .session-item.active .session-btn { color: var(--accent); font-weight: 500; }
+
+    .session-name {
+      display: block;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .session-meta {
+      font-size: 0.67rem;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    .has-pdf::before {
+      content: '📄 ';
+      font-size: 0.72rem;
+    }
+
+    .session-del {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 8px 10px 8px 4px;
+      font-size: 0.85rem;
+      opacity: 0;
+      transition: opacity 0.15s, color 0.15s;
+      flex-shrink: 0;
+    }
+    .session-item:hover .session-del { opacity: 1; }
+    .session-del:hover { color: var(--danger); }
+
+    /* ─── MAIN ─── */
+    #main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Top bar */
+    #topbar {
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background: var(--surface);
+    }
+
+    #session-title {
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #session-title.placeholder { color: var(--muted); font-weight: 400; }
+
+    /* Upload area */
+    .upload-zone {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    #pdf-label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 14px;
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    #pdf-label:hover { border-color: var(--accent); color: var(--accent); }
+    #pdf-file { display: none; }
+
+    #upload-btn {
+      background: var(--accent);
+      color: #0e0f11;
+      border: none;
+      border-radius: 9px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 0.78rem;
+      padding: 8px 16px;
+      cursor: pointer;
+      transition: opacity 0.15s;
+      display: none;
+    }
+    #upload-btn:hover { opacity: 0.85; }
+    #upload-btn.visible { display: block; }
+
+    #upload-status {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    #upload-status.ok { color: var(--accent2); }
+    #upload-status.err { color: var(--danger); }
+
+    /* ─── CHAT AREA ─── */
+    #chat-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 28px 32px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .empty-state {
+      margin: auto;
+      text-align: center;
+      color: var(--muted);
+      max-width: 340px;
+    }
+    .empty-state .big-icon { font-size: 2.8rem; margin-bottom: 14px; }
+    .empty-state h2 {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.15rem;
+      color: var(--text-dim);
+      margin-bottom: 8px;
+    }
+    .empty-state p { font-size: 0.83rem; line-height: 1.6; }
+
+    /* Message bubbles */
+    .msg {
+      display: flex;
+      flex-direction: column;
+      max-width: 820px;
+      animation: fadeUp 0.2s ease;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .msg.user { align-self: flex-end; align-items: flex-end; }
+    .msg.ai   { align-self: flex-start; align-items: flex-start; }
+
+    .msg-label {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 5px;
+      color: var(--muted);
+    }
+    .msg.user .msg-label { color: var(--accent); }
+    .msg.ai   .msg-label { color: var(--accent2); }
+
+    .msg-bubble {
+      border-radius: 14px;
+      padding: 12px 16px;
+      font-size: 0.9rem;
+      line-height: 1.65;
+    }
+    .msg.user .msg-bubble {
+      background: var(--user-bg);
+      border: 1px solid var(--border);
+      border-bottom-right-radius: 4px;
+      color: var(--text);
+      max-width: 500px;
+    }
+    .msg.ai .msg-bubble {
+      background: var(--ai-bg);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+      color: var(--text);
+      width: 100%;
+    }
+
+    /* Markdown inside AI bubbles */
+    .msg.ai .msg-bubble h1,
+    .msg.ai .msg-bubble h2,
+    .msg.ai .msg-bubble h3 {
+      font-family: 'Syne', sans-serif;
+      color: var(--accent);
+      margin: 14px 0 6px;
+    }
+    .msg.ai .msg-bubble h1 { font-size: 1.1rem; }
+    .msg.ai .msg-bubble h2 { font-size: 1rem; }
+    .msg.ai .msg-bubble h3 { font-size: 0.92rem; }
+    .msg.ai .msg-bubble p  { margin-bottom: 8px; }
+    .msg.ai .msg-bubble ul,
+    .msg.ai .msg-bubble ol { padding-left: 20px; margin-bottom: 8px; }
+    .msg.ai .msg-bubble li { margin-bottom: 4px; }
+    .msg.ai .msg-bubble code {
+      background: #1e2128;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-size: 0.82rem;
+      color: var(--accent2);
+    }
+    .msg.ai .msg-bubble pre {
+      background: #1a1c22;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      overflow-x: auto;
+      margin: 10px 0;
+    }
+    .msg.ai .msg-bubble pre code {
+      background: none;
+      border: none;
+      padding: 0;
+      font-size: 0.82rem;
+      color: var(--text);
+    }
+    .msg.ai .msg-bubble strong { color: var(--accent); font-weight: 600; }
+    .msg.ai .msg-bubble blockquote {
+      border-left: 3px solid var(--accent);
+      padding-left: 12px;
+      color: var(--text-dim);
+      font-style: italic;
+      margin: 8px 0;
+    }
+
+    /* Typing indicator */
+    .typing-indicator { display: flex; gap: 5px; padding: 6px 0; align-items: center; }
+    .typing-indicator span {
+      width: 7px; height: 7px;
+      background: var(--accent2);
+      border-radius: 50%;
+      animation: bounce 1.2s infinite;
+    }
+    .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.5; }
+      40%           { transform: translateY(-6px); opacity: 1; }
+    }
+
+    /* ─── INPUT BAR ─── */
+    #input-bar {
+      padding: 16px 24px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .input-wrap {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      transition: border-color 0.2s;
+    }
+    .input-wrap:focus-within { border-color: var(--accent); }
+
+    #msg-input {
+      flex: 1;
+      background: none;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.9rem;
+      resize: none;
+      min-height: 24px;
+      max-height: 160px;
+      line-height: 1.5;
+    }
+    #msg-input::placeholder { color: var(--muted); }
+
+    #send-btn {
+      background: var(--accent);
+      color: #0e0f11;
+      border: none;
+      border-radius: 9px;
+      width: 36px;
+      height: 36px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: opacity 0.15s;
+    }
+    #send-btn:hover:not(:disabled) { opacity: 0.85; }
+    #send-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    #send-btn svg { width: 16px; height: 16px; }
+
+    .input-hint {
+      font-size: 0.68rem;
+      color: var(--muted);
+      margin-top: 6px;
+      padding: 0 4px;
+    }
+
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+  </style>
+</head>
+<body>
+
+<!-- ─── SIDEBAR ─── -->
+<aside id="sidebar">
+  <div class="sidebar-header">
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+        <path d="M2 17l10 5 10-5"/>
+        <path d="M2 12l10 5 10-5"/>
+      </svg>
+      StudyAssist
+    </div>
+    <div class="logo-sub">Local · Private · RAG</div>
+  </div>
+
+  <div class="new-session-form">
+    <label>New Session</label>
+    <div class="input-row">
+      <input type="text" id="session-name-input" placeholder="Session name…" maxlength="60"/>
+      <button class="btn-create" onclick="createSession()">+ New</button>
+    </div>
+  </div>
+
+  <div class="sessions-label">Sessions</div>
+  <div id="session-list">
+    <div style="padding:16px 10px; color:var(--muted); font-size:0.8rem;">No sessions yet.</div>
+  </div>
+</aside>
+
+<!-- ─── MAIN ─── -->
+<main id="main">
+  <div id="topbar">
+    <div id="session-title" class="placeholder">Select or create a session</div>
+    <div class="upload-zone">
+      <span id="upload-status"></span>
+      <label id="pdf-label" for="pdf-file">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="12" y1="18" x2="12" y2="12"/>
+          <line x1="9" y1="15" x2="15" y2="15"/>
+        </svg>
+        <span id="pdf-label-text">Upload PDF</span>
+      </label>
+      <input type="file" id="pdf-file" accept=".pdf" onchange="onFileChosen(this)"/>
+      <button id="upload-btn" onclick="uploadPDF()">Process</button>
+    </div>
+  </div>
+
+  <div id="chat-area">
+    <div class="empty-state" id="empty-state">
+      <div class="big-icon">📚</div>
+      <h2>Welcome to Study Assistant</h2>
+      <p>Create or select a session from the sidebar, upload a PDF, then start asking questions.</p>
+    </div>
+  </div>
+
+  <div id="input-bar">
+    <div class="input-wrap">
+      <textarea id="msg-input" rows="1" placeholder="Ask a question about your document…" disabled
+        onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+      <button id="send-btn" onclick="sendMessage()" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <line x1="22" y1="2" x2="11" y2="13"/>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      </button>
+    </div>
+    <div class="input-hint">Enter to send · Shift+Enter for new line</div>
+  </div>
+</main>
+
+<script>
+  let currentSessionId = null;
+  let isLoading = false;
+
+  // ─── SESSION MANAGEMENT ───
+
+  async function loadSessions() {
+    const res = await fetch('/sessions');
+    const sessions = await res.json();
+    renderSessions(sessions);
+  }
+
+  function renderSessions(sessions) {
+    const list = document.getElementById('session-list');
+    if (!sessions.length) {
+      list.innerHTML = '<div style="padding:16px 10px; color:var(--muted); font-size:0.8rem;">No sessions yet.</div>';
+      return;
+    }
+    list.innerHTML = sessions.map(s => {
+      const dateStr = new Date(s.created_at).toLocaleDateString(undefined, { month:'short', day:'numeric' });
+      const hasPdf = s.filename ? 'has-pdf' : '';
+      const isActive = s.id === currentSessionId ? 'active' : '';
+      return `
+        <div class="session-item ${isActive}" id="sitem-${s.id}">
+          <button class="session-btn" onclick="selectSession('${s.id}', '${escHtml(s.name)}')">
+            <span class="session-name ${hasPdf}">${escHtml(s.name)}</span>
+            <span class="session-meta">${dateStr}${s.filename ? ' · ' + escHtml(s.filename) : ''}</span>
+          </button>
+          <button class="session-del" onclick="deleteSession('${s.id}', event)" title="Delete">✕</button>
+        </div>`;
+    }).join('');
+  }
+
+  async function createSession() {
+    const nameInput = document.getElementById('session-name-input');
+    const name = nameInput.value.trim();
+    if (!name) { nameInput.focus(); return; }
+
+    const res = await fetch('/sessions', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ name })
+    });
+    const data = await res.json();
+    if (data.session_id) {
+      nameInput.value = '';
+      await loadSessions();
+      selectSession(data.session_id, data.name, true);
+    }
+  }
+
+  async function deleteSession(sessionId, e) {
+    e.stopPropagation();
+    if (!confirm('Delete this session and all its history?')) return;
+    await fetch(`/sessions/${sessionId}`, { method: 'DELETE' });
+    if (currentSessionId === sessionId) {
+      currentSessionId = null;
+      clearMainArea();
+    }
+    loadSessions();
+  }
+
+  async function selectSession(sessionId, name, skipHistory = false) {
+    currentSessionId = sessionId;
+
+    // Update sidebar active state
+    document.querySelectorAll('.session-item').forEach(el => el.classList.remove('active'));
+    const item = document.getElementById(`sitem-${sessionId}`);
+    if (item) item.classList.add('active');
+
+    // Update topbar
+    const titleEl = document.getElementById('session-title');
+    titleEl.textContent = name;
+    titleEl.classList.remove('placeholder');
+
+    // Enable input
+    document.getElementById('msg-input').disabled = false;
+    document.getElementById('send-btn').disabled = false;
+    document.getElementById('upload-status').textContent = '';
+    document.getElementById('upload-status').className = '';
+    document.getElementById('pdf-label-text').textContent = 'Upload PDF';
+
+    // Clear chat and load history
+    clearChatMessages();
+    if (!skipHistory) {
+      await loadHistory(sessionId);
+    } else {
+      showEmptyState();
+    }
+  }
+
+  async function loadHistory(sessionId) {
+    const res = await fetch(`/sessions/${sessionId}/history`);
+    const history = await res.json();
+    clearChatMessages();
+    if (!history.length) {
+      showEmptyState();
+      return;
+    }
+    history.forEach(msg => {
+      appendMessage(msg.role === 'user' ? 'user' : 'ai', msg.content, false);
+    });
+    scrollToBottom();
+  }
+
+  function clearMainArea() {
+    clearChatMessages();
+    showEmptyState();
+    const titleEl = document.getElementById('session-title');
+    titleEl.textContent = 'Select or create a session';
+    titleEl.classList.add('placeholder');
+    document.getElementById('msg-input').disabled = true;
+    document.getElementById('send-btn').disabled = true;
+  }
+
+  // ─── PDF UPLOAD ───
+
+  function onFileChosen(input) {
+    const name = input.files[0]?.name || 'Upload PDF';
+    document.getElementById('pdf-label-text').textContent = name.length > 22 ? name.slice(0,20)+'…' : name;
+    const btn = document.getElementById('upload-btn');
+    btn.classList.toggle('visible', !!input.files.length);
+  }
+
+  async function uploadPDF() {
+    if (!currentSessionId) {
+      setUploadStatus('Select a session first', 'err');
+      return;
+    }
+    const fileInput = document.getElementById('pdf-file');
+    if (!fileInput.files.length) return;
+
+    setUploadStatus('Processing…', '');
+    document.getElementById('upload-btn').disabled = true;
+
+    const formData = new FormData();
+    formData.append('file', fileInput.files[0]);
+    formData.append('session_id', currentSessionId);
+
+    try {
+      const res = await fetch('/upload', { method: 'POST', body: formData });
+      const data = await res.json();
+      if (res.ok) {
+        setUploadStatus('✓ PDF ready', 'ok');
+        document.getElementById('upload-btn').classList.remove('visible');
+        fileInput.value = '';
+        loadSessions(); // refresh to show filename in sidebar
+      } else {
+        setUploadStatus(data.error || 'Upload failed', 'err');
+      }
+    } catch {
+      setUploadStatus('Network error', 'err');
+    } finally {
+      document.getElementById('upload-btn').disabled = false;
+    }
+  }
+
+  function setUploadStatus(msg, cls) {
+    const el = document.getElementById('upload-status');
+    el.textContent = msg;
+    el.className = cls;
+  }
+
+  // ─── CHAT ───
+
+  async function sendMessage() {
+    if (isLoading || !currentSessionId) return;
+    const input = document.getElementById('msg-input');
+    const message = input.value.trim();
+    if (!message) return;
+
+    input.value = '';
+    autoResize(input);
+    isLoading = true;
+    document.getElementById('send-btn').disabled = true;
+
+    hideEmptyState();
+    appendMessage('user', message);
+    const typingEl = appendTyping();
+    scrollToBottom();
+
+    try {
+      const res = await fetch('/chat', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ session_id: currentSessionId, message })
+      });
+      const data = await res.json();
+      typingEl.remove();
+      if (res.ok) {
+        appendMessage('ai', data.reply);
+      } else {
+        appendMessage('ai', `⚠️ **Error:** ${data.error}`);
+      }
+    } catch {
+      typingEl.remove();
+      appendMessage('ai', '⚠️ **Network error.** Is the server running?');
+    } finally {
+      isLoading = false;
+      document.getElementById('send-btn').disabled = false;
+      scrollToBottom();
+    }
+  }
+
+  function appendMessage(role, content, animate = true) {
+    const area = document.getElementById('chat-area');
+    const div = document.createElement('div');
+    div.className = `msg ${role}${animate ? '' : ' no-anim'}`;
+
+    const label = document.createElement('div');
+    label.className = 'msg-label';
+    label.textContent = role === 'user' ? 'You' : 'Assistant';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'msg-bubble';
+
+    if (role === 'ai') {
+      bubble.innerHTML = marked.parse(content);
+    } else {
+      bubble.textContent = content;
+    }
+
+    div.appendChild(label);
+    div.appendChild(bubble);
+    area.appendChild(div);
+    return div;
+  }
+
+  function appendTyping() {
+    const area = document.getElementById('chat-area');
+    const div = document.createElement('div');
+    div.className = 'msg ai';
+    div.innerHTML = `
+      <div class="msg-label">Assistant</div>
+      <div class="msg-bubble">
+        <div class="typing-indicator">
+          <span></span><span></span><span></span>
+        </div>
+      </div>`;
+    area.appendChild(div);
+    return div;
+  }
+
+  function clearChatMessages() {
+    const area = document.getElementById('chat-area');
+    area.innerHTML = '';
+  }
+
+  function showEmptyState() {
+    const area = document.getElementById('chat-area');
+    if (!document.getElementById('empty-state')) {
+      area.innerHTML = `
+        <div class="empty-state" id="empty-state">
+          <div class="big-icon">💬</div>
+          <h2>Session ready</h2>
+          <p>Upload a PDF above, then ask questions about its content.</p>
+        </div>`;
+    }
+  }
+
+  function hideEmptyState() {
+    const es = document.getElementById('empty-state');
+    if (es) es.remove();
+  }
+
+  function scrollToBottom() {
+    const area = document.getElementById('chat-area');
+    area.scrollTop = area.scrollHeight;
+  }
+
+  // ─── UTILS ───
+
+  function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  }
+
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 160) + 'px';
+  }
+
+  function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  document.getElementById('session-name-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') createSession();
+  });
+
+  // Init
+  loadSessions();
+</script>
+</body>
+</html>

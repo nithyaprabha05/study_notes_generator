@@ -1,0 +1,4 @@
+.venv/
+temp_uploads/
+vector_store/
+study_assistant.db
